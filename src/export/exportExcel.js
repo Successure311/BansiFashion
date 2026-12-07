@@ -16,6 +16,7 @@ export function buildSheet({ inward, outward }) {
 }
 
 export async function exportExcel({ inward, outward, name }) {
+  // Don't add stickyRowsCount: this library then writes the sheet XML in an order Excel rejects as corrupt.
   const columns = [{ width: 40 }, { width: 18 }];
-  await writeXlsxFile(buildSheet({ inward, outward }), { columns, stickyRowsCount: 1 }).toFile(`${name}.xlsx`);
+  await writeXlsxFile(buildSheet({ inward, outward }), { columns }).toFile(`${name}.xlsx`);
 }
