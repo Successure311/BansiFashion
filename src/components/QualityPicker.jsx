@@ -3,13 +3,13 @@ import { useMemo, useState } from "react";
 const rangeKey = (r) => `${r.start}-${r.end}`;
 const APC_KEY = "APC";
 
-// Pop-up used by Export Report: tick the qualities (from the data that exists) to put in the PDF.
+// Pop-up used by Export Report: tick the qualities (from the data that exists) to put in the report.
 // A quality with several colour ranges also shows its ranges, so the report can be limited to
 // some of them. Search box for long lists, plus Select all / Clear for the names shown.
 //
 // `items`: [{ name, ranges: [{start, end}], hasApc }]  (ranges only when the quality has 2+)
 // onConfirm receives [{ name, keys }]; `keys` is null (everything) or the Set of chosen range keys.
-export default function QualityPicker({ items, onCancel, onConfirm }) {
+export default function QualityPicker({ items, format, onCancel, onConfirm }) {
   // Everything starts clear: the user ticks what the report should contain.
   const [selected, setSelected] = useState(() => new Set());
   // name -> Set of ticked range keys (none ticked = the whole quality, all its colour ranges)
@@ -155,7 +155,7 @@ export default function QualityPicker({ items, onCancel, onConfirm }) {
             disabled={chosen.length === 0}
             className="flex-1 btn-primary py-3 font-semibold text-white"
           >
-            Generate PDF
+            Generate {format}
           </button>
         </div>
       </div>
