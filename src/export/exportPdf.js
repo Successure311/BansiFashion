@@ -7,7 +7,8 @@ const fmt = (n) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
 // Two or more qualities: ONE table sorted by colour number - a row per colour number, a column
 // per quality (headed by the quality name only), and "-" where that quality has no such colour.
-// One quality: a Colour No. | <quality name> table. No titles. Cells are centred and fully ruled.
+// One quality: a Colour No. | <quality name> table. Both end with a bold Total row.
+// No titles. Cells are centred and fully ruled.
 export async function buildPdf({ inward, outward, range }) {
   const { jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
@@ -23,6 +24,9 @@ export async function buildPdf({ inward, outward, range }) {
   const colours = Array.from(new Set(lines.map((r) => r.ColourNo))).sort(colourSort);
   const diffOf = new Map(lines.map((r) => [`${r.ColourNo}|${r.QualityName}`, r.inward - r.outward]));
 
+  // Rounded so float tails can't print as "-0".
+  const totalOf = (q) => Math.round(lines.reduce((t, r) => (r.QualityName === q ? t + r.inward - r.outward : t), 0) * 100) / 100 || 0;
+
   // Many quality columns need the wider (landscape) page.
   const doc = new jsPDF({ unit: "pt", format: "a4", orientation: qualities.length > 4 ? "landscape" : "portrait" });
 
@@ -31,6 +35,8 @@ export async function buildPdf({ inward, outward, range }) {
     margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: MARGIN },
     styles: { font: "helvetica", fontSize: qualities.length > 8 ? 8 : 10, textColor: BLACK, lineColor: BLACK, lineWidth: 0.7, cellPadding: 6, halign: "center", valign: "middle" },
     headStyles: { fillColor: [255, 255, 255], textColor: BLACK, fontStyle: "bold", halign: "center" },
+    footStyles: { fillColor: [255, 255, 255], textColor: BLACK, fontStyle: "bold", halign: "center" },
+    showFoot: "lastPage", // the Total row prints once, at the end of the table
   };
 
   let y = MARGIN;
@@ -52,6 +58,7 @@ export async function buildPdf({ inward, outward, range }) {
         c,
         ...qualities.map((q) => (diffOf.has(`${c}|${q}`) ? fmt(diffOf.get(`${c}|${q}`)) : "-")),
       ]),
+      foot: [["Total", ...qualities.map((q) => fmt(totalOf(q)))]],
       columnStyles: { 0: { cellWidth: 70 } },
     });
   } else if (qualities.length === 1) {
@@ -60,6 +67,7 @@ export async function buildPdf({ inward, outward, range }) {
       startY: y,
       head: [["Colour No.", qualities[0]]],
       body: lines.map((r) => [r.ColourNo, fmt(r.inward - r.outward)]),
+      foot: [["Total", fmt(totalOf(qualities[0]))]],
       tableWidth: 300,
     });
   }
