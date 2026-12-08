@@ -8,8 +8,9 @@ const APC_KEY = "APC";
 // some of them. Search box for long lists, plus Select all / Clear for the names shown.
 //
 // `items`: [{ name, ranges: [{start, end}], hasApc }]  (ranges only when the quality has 2+)
-// onConfirm receives [{ name, keys }]; `keys` is null (everything) or the Set of chosen range keys.
-export default function QualityPicker({ items, format, onCancel, onConfirm }) {
+// onConfirm receives ([{ name, keys }], format); `keys` is null (everything) or the Set of chosen
+// range keys, and `format` is the one of `formats` ("Excel" / "PDF") whose button was tapped.
+export default function QualityPicker({ items, formats, onCancel, onConfirm }) {
   // Everything starts clear: the user ticks what the report should contain.
   const [selected, setSelected] = useState(() => new Set());
   // name -> Set of ticked range keys (none ticked = the whole quality, all its colour ranges)
@@ -55,7 +56,7 @@ export default function QualityPicker({ items, format, onCancel, onConfirm }) {
 
   const chosen = items.filter((i) => selected.has(i.name));
 
-  function confirm() {
+  function confirm(format) {
     onConfirm(
       chosen.map((i) => {
         const all = optionsOf(i);
@@ -63,7 +64,8 @@ export default function QualityPicker({ items, format, onCancel, onConfirm }) {
         // No range ticked (or every one ticked) = the whole quality.
         const full = all.length === 0 || ticked.size === 0 || all.every((k) => ticked.has(k));
         return { name: i.name, keys: full ? null : ticked };
-      })
+      }),
+      format
     );
   }
 
@@ -141,22 +143,26 @@ export default function QualityPicker({ items, format, onCancel, onConfirm }) {
           })}
         </ul>
 
-        <div className="flex gap-3 pt-4">
+        {/* Two formats: full-width buttons stacked (labels stay on one line on phones), Cancel last. */}
+        <div className="flex flex-wrap gap-3 pt-4">
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 rounded-xl border border-gray-300 py-3 font-semibold text-gray-600 hover:bg-gray-50"
+            className={`${formats.length > 1 ? "order-last basis-full" : "flex-1"} rounded-xl border border-gray-300 py-3 font-semibold text-gray-600 hover:bg-gray-50`}
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={confirm}
-            disabled={chosen.length === 0}
-            className="flex-1 btn-primary py-3 font-semibold text-white"
-          >
-            Generate {format}
-          </button>
+          {formats.map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => confirm(f)}
+              disabled={chosen.length === 0}
+              className={`${formats.length > 1 ? "basis-full" : "flex-1"} btn-primary py-3 font-semibold text-white`}
+            >
+              Generate {f}
+            </button>
+          ))}
         </div>
       </div>
     </div>
