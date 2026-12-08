@@ -27,7 +27,8 @@ export default function App() {
     <div className="min-h-screen flex flex-col">
       <Header active={activeTab} onChange={setActiveTab} />
 
-      <main className="flex-1 px-4 pt-5 pb-10 max-w-md w-full mx-auto">
+      {/* Phone-width column. On tablet / desktop (md and up) Analysis is only as wide as its table needs. */}
+      <main className={`flex-1 px-4 pt-5 pb-10 max-w-md w-full mx-auto ${activeTab === "Analysis" ? "md:w-fit md:min-w-[32rem] md:max-w-full" : ""}`}>
         {activeTab === "Inward" && (
           <EntryForm mode="Inward" qualities={qualities} addQuality={addQuality} updateQuality={updateQuality} showToast={showToast} rows={entryRows} onApcSaved={onApcSaved} />
         )}

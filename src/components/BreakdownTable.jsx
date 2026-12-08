@@ -8,14 +8,15 @@ export default function BreakdownTable({ columnLabel, rows, activeKey, onRowClic
   }
 
   return (
-    <div className="overflow-auto max-h-[52vh] rounded-xl border border-gray-100">
-      <table className="w-full text-sm">
+    <div className="overflow-auto max-h-[52vh] md:max-h-[70vh] rounded-xl border border-gray-100">
+      {/* md and up: one line per row, with some breathing room between columns. */}
+      <table className="w-full text-sm md:whitespace-nowrap">
         <thead className="sticky top-0 z-10">
           <tr className="bg-gray-50 text-gray-500 uppercase text-xs tracking-wide">
-            <th className="text-left px-3 py-2.5">{columnLabel}</th>
-            <th className="text-right px-3 py-2.5">Inward</th>
-            <th className="text-right px-3 py-2.5">Outward</th>
-            <th className="text-right px-3 py-2.5">Diff</th>
+            <th className="text-left px-3 md:px-6 py-2.5">{columnLabel}</th>
+            <th className="text-right px-3 md:px-6 py-2.5">Inward</th>
+            <th className="text-right px-3 md:px-6 py-2.5">Outward</th>
+            <th className="text-right px-3 md:px-6 py-2.5">Diff</th>
           </tr>
         </thead>
         <tbody>
@@ -27,10 +28,10 @@ export default function BreakdownTable({ columnLabel, rows, activeKey, onRowClic
                 onRowClick ? "cursor-pointer active:bg-brand-light" : ""
               }`}
             >
-              <td className="px-3 py-2.5 font-semibold text-gray-700">{r.key}</td>
-              <td className="px-3 py-2.5 text-right text-emerald-700">{fmt(r.inward)}</td>
-              <td className="px-3 py-2.5 text-right text-amber-700">{fmt(r.outward)}</td>
-              <td className="px-3 py-2.5 text-right font-semibold text-rose-700">
+              <td className="px-3 md:px-6 py-2.5 font-semibold text-gray-700">{r.key}</td>
+              <td className="px-3 md:px-6 py-2.5 text-right text-emerald-700">{fmt(r.inward)}</td>
+              <td className="px-3 md:px-6 py-2.5 text-right text-amber-700">{fmt(r.outward)}</td>
+              <td className="px-3 md:px-6 py-2.5 text-right font-semibold text-rose-700">
                 {fmt(Math.abs(r.inward - r.outward))}
               </td>
             </tr>
