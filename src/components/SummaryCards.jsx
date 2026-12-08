@@ -1,5 +1,5 @@
 function fmt(n) {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
 
 export default function SummaryCards({ totalInward, totalOutward, label }) {
