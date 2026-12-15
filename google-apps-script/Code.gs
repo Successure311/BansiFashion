@@ -34,6 +34,73 @@ function getSheet_(name) {
   return sh;
 }
 
+var DATE_FORMAT = 'dd-mm-yyyy';
+
+function tz_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+}
+
+// Accepts a Date, 'yyyy-MM-dd', 'dd-MM-yyyy' or 'dd/MM/yyyy' text. Returns a Date or null.
+function toDate_(v) {
+  if (v instanceof Date) return v;
+  var m = String(v || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  var y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else {
+    m = String(v || '').trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (!m) return null;
+    d = +m[1]; mo = +m[2]; y = +m[3];
+  }
+  return Utilities.parseDate(y + '-' + mo + '-' + d, tz_(), 'yyyy-M-d');
+}
+
+// Typed table columns refuse number formats (their own column format applies); ignore that.
+function setDateFormat_(range) {
+  try { range.setNumberFormat(DATE_FORMAT); } catch (e) { /* typed column */ }
+}
+
+// Day number Sheets uses internally for a date (days since 1899-12-30).
+function serial_(d) {
+  var p = Utilities.formatDate(d, tz_(), 'yyyy-M-d').split('-');
+  return (Date.UTC(+p[0], +p[1] - 1, +p[2]) - Date.UTC(1899, 11, 30)) / 86400000;
+}
+
+// Write a one-column block of dates. Typed table columns can refuse Date objects
+// (they try to change the cell format), so fall back to plain day numbers, which
+// the column's own date type then displays.
+function writeDates_(range, values) {
+  try {
+    range.setValues(values);
+  } catch (e) {
+    range.setValues(values.map(function (r) {
+      return [r[0] instanceof Date ? serial_(r[0]) : r[0]];
+    }));
+  }
+}
+
+// Sort a tab by Date, oldest first (stable, header row untouched).
+function sortByDate_(sh) {
+  var last = sh.getLastRow();
+  if (last < 3) return;
+  // Sorted in code (range.sort() is refused on typed table columns).
+  var range = sh.getRange(2, 1, last - 1, sh.getLastColumn());
+  var vals = range.getValues();
+  var keyed = vals.map(function (row, i) {
+    var d = toDate_(row[0]);
+    return { row: row, i: i, t: d ? d.getTime() : Infinity };
+  });
+  keyed.sort(function (a, b) { return a.t - b.t || a.i - b.i; });
+  // Table columns refuse rewritten values, so reorder by MOVING whole rows instead.
+  var order = keyed.map(function (k) { return k.i; }); // wanted order of original row ids
+  var cur = vals.map(function (_, i) { return i; });   // ids as currently on the sheet
+  for (var pos = 0; pos < order.length; pos++) {
+    if (cur[pos] === order[pos]) continue;
+    var from = cur.indexOf(order[pos], pos);
+    sh.moveRows(sh.getRange(from + 2, 1, 1, 1), pos + 2);
+    cur.splice(pos, 0, cur.splice(from, 1)[0]);
+  }
+}
+
 function readSheet_(name) {
   var sh = getSheet_(name);
   var values = sh.getDataRange().getValues();
@@ -47,7 +114,7 @@ function readSheet_(name) {
     for (var c = 0; c < headers.length; c++) {
       var v = row[c];
       if (v instanceof Date) {
-        v = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+        v = Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');
       }
       obj[headers[c]] = v;
     }
@@ -59,12 +126,23 @@ function readSheet_(name) {
 function appendRow_(name, rowObj) {
   var sh = getSheet_(name);
   var headers = SCHEMA[name];
-  var values = headers.map(function (h) { return rowObj[h] !== undefined ? rowObj[h] : ''; });
-  sh.appendRow(values);
-  var lastRow = sh.getLastRow();
   var dateCol = headers.indexOf('Date');
+  var values = headers.map(function (h) { return rowObj[h] !== undefined ? rowObj[h] : ''; });
+  var newDate = null;
   if (dateCol !== -1) {
-    sh.getRange(lastRow, dateCol + 1).setNumberFormat('@'); // keep Date as plain text
+    newDate = toDate_(values[dateCol]);
+    if (newDate) values[dateCol] = '';
+  }
+  var prevDate = null;
+  if (newDate && sh.getLastRow() > 1) prevDate = toDate_(sh.getRange(sh.getLastRow(), dateCol + 1).getValue());
+  sh.appendRow(values);
+  if (dateCol !== -1) {
+    if (newDate) writeDates_(sh.getRange(sh.getLastRow(), dateCol + 1, 1, 1), [[newDate]]);
+    setDateFormat_(sh.getRange(sh.getLastRow(), dateCol + 1));
+    // Keep oldest -> newest: only re-sort when the new row is older than the one above it.
+    if (newDate && prevDate && newDate.getTime() < prevDate.getTime()) {
+      try { sortByDate_(sh); } catch (e) { /* entry is saved; sorting is best effort */ }
+    }
   }
 }
 
@@ -97,7 +175,7 @@ var SUMMARY_CACHE_SECONDS = 30;
 // (yyyy-MM-dd) so the app can filter by date range without asking the server again.
 function buildSummary_(byDay) {
   var totals = {};
-  var tz = Session.getScriptTimeZone();
+  var tz = tz_();
   ['Inward', 'Outward'].forEach(function (name) {
     var sh = getSheet_(name);
     var last = sh.getLastRow();
@@ -111,7 +189,8 @@ function buildSummary_(byDay) {
       var day = '';
       if (byDay) {
         var d = values[i][0];
-        day = d instanceof Date ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : String(d).trim().slice(0, 10);
+        var dd = toDate_(d);
+        day = dd ? Utilities.formatDate(dd, tz, 'yyyy-MM-dd') : String(d).trim().slice(0, 10);
       }
       var key = day + '|' + q + '|' + c;
       var t = totals[key] || (totals[key] = { QualityName: q, ColourNo: c, Inward: 0, Outward: 0 });
@@ -258,4 +337,24 @@ function renameLotNoToRemarks() {
   var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   var i = headers.indexOf('LotNo');
   if (i !== -1) sh.getRange(1, i + 1).setValue('Remarks');
+}
+
+// Run ONCE from the Apps Script editor: converts every existing Inward / Outward
+// date (text or real date) to a real date shown as dd-mm-yyyy, then sorts oldest -> newest.
+function formatAndSortDates() {
+  ['Inward', 'Outward'].forEach(function (name) {
+    var sh = getSheet_(name);
+    var last = sh.getLastRow();
+    if (last < 2) return;
+    var range = sh.getRange(2, 1, last - 1, 1);
+    var vals = range.getValues();
+    for (var i = 0; i < vals.length; i++) {
+      var d = toDate_(vals[i][0]);
+      if (d) vals[i][0] = d;
+    }
+    writeDates_(range, vals);
+    setDateFormat_(sh.getRange(2, 1, sh.getMaxRows() - 1, 1));
+    try { sortByDate_(sh); } catch (e) { Logger.log(name + ': dates converted, but sorting failed: ' + e); }
+  });
+  CacheService.getScriptCache().remove(SUMMARY_CACHE_KEY);
 }
