@@ -22,7 +22,7 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-white">
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-brand-light">
       <div className="flex items-center gap-3 mb-6 text-brand-dark">
         <LehengaLogo className="w-12 h-12 drop-shadow" />
         <h1 className="font-display text-3xl font-bold tracking-wide leading-none">
