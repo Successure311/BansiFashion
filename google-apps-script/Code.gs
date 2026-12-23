@@ -138,7 +138,7 @@ function appendRow_(name, rowObj) {
   sh.appendRow(values);
   if (dateCol !== -1) {
     if (newDate) writeDates_(sh.getRange(sh.getLastRow(), dateCol + 1, 1, 1), [[newDate]]);
-    setDateFormat_(sh.getRange(sh.getLastRow(), dateCol + 1));
+    // No per-row number format: typed columns refuse it (even at flush time); the column's own date format applies.
     // Keep oldest -> newest: only re-sort when the new row is older than the one above it.
     if (newDate && prevDate && newDate.getTime() < prevDate.getTime()) {
       try { sortByDate_(sh); } catch (e) { /* entry is saved; sorting is best effort */ }
@@ -231,7 +231,7 @@ function json_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-var SCRIPT_VERSION = 'v4-typed-column-safe';
+var SCRIPT_VERSION = 'v5-typed-column-safe';
 
 function doGet(e) {
   try {
@@ -289,7 +289,7 @@ function doPost(e) {
         throw stepErr;
       }
     }
-    SpreadsheetApp.flush();
+    try { SpreadsheetApp.flush(); } catch (flushErr) { warning = warning || String(flushErr); }
     CacheService.getScriptCache().remove(SUMMARY_CACHE_KEY);
     return json_(warning ? { ok: true, warning: warning } : { ok: true });
   } catch (err) {
