@@ -22,8 +22,8 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-gradient-to-br from-brand-dark via-brand to-brand-dark">
-      <div className="flex items-center gap-3 mb-6 text-white">
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-white">
+      <div className="flex items-center gap-3 mb-6 text-brand-dark">
         <LehengaLogo className="w-12 h-12 drop-shadow" />
         <h1 className="font-display text-3xl font-bold tracking-wide leading-none">
           Anokhi <span className="text-gold">Fabrics</span>
