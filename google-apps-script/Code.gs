@@ -146,6 +146,20 @@ function appendRow_(name, rowObj) {
   }
 }
 
+// True if an entry with the same quality, colour and meter is among the last few rows.
+function rowSaved_(sh, name, rowObj) {
+  var last = sh.getLastRow();
+  if (last < 2) return false;
+  var n = Math.min(5, last - 1);
+  var vals = sh.getRange(last - n + 1, 1, n, 4).getValues();
+  for (var i = vals.length - 1; i >= 0; i--) {
+    if (String(vals[i][1]).trim() === String(rowObj.QualityName).trim() &&
+        String(vals[i][2]).trim() === String(rowObj.ColourNo).trim() &&
+        parseFloat(vals[i][3]) === parseFloat(rowObj.Meter)) return true;
+  }
+  return false;
+}
+
 function upsertRow_(name, rowObj, keyColumn) {
   var sh = getSheet_(name);
   var headers = SCHEMA[name];
@@ -217,9 +231,12 @@ function json_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+var SCRIPT_VERSION = 'v4-typed-column-safe';
+
 function doGet(e) {
   try {
     var params = e.parameter;
+    if (params.version) return json_({ version: SCRIPT_VERSION });
     if (params.daily) return json_(buildSummary_(true));
     if (params.summary) return summaryJson_(params.fresh === '1');
     if (params.sheets) {
@@ -253,14 +270,28 @@ function doPost(e) {
     if (!body.sheet || !SCHEMA[body.sheet]) {
       return json_({ error: 'Unknown sheet: ' + body.sheet });
     }
-    if (body.action === 'upsert') {
-      upsertRow_(body.sheet, body.row, body.key_column);
-    } else {
-      appendRow_(body.sheet, body.row);
+    var sheetObj = getSheet_(body.sheet);
+    var rowsBefore = sheetObj.getLastRow();
+    var warning = '';
+    try {
+      if (body.action === 'upsert') {
+        upsertRow_(body.sheet, body.row, body.key_column);
+      } else {
+        appendRow_(body.sheet, body.row);
+      }
+    } catch (stepErr) {
+      // Typed table columns can throw on a formatting step AFTER the row was written.
+      // If the row is in the sheet, the entry is saved: report success, not an error.
+      if (/typed column/i.test(String(stepErr)) ||
+          (body.action !== 'upsert' && (sheetObj.getLastRow() > rowsBefore || rowSaved_(sheetObj, body.sheet, body.row)))) {
+        warning = String(stepErr);
+      } else {
+        throw stepErr;
+      }
     }
     SpreadsheetApp.flush();
     CacheService.getScriptCache().remove(SUMMARY_CACHE_KEY);
-    return json_({ ok: true });
+    return json_(warning ? { ok: true, warning: warning } : { ok: true });
   } catch (err) {
     return json_({ error: String(err), retryable: true });
   } finally {
