@@ -4,11 +4,14 @@ import { sheetReadMany, sheetSummary, sheetDaily } from "../api/sheetApi";
 const POLL_INTERVAL_MS = 8000;
 const CACHE_KEY = "anokhi_summary_cache_v2";
 
+// APC remarks are always shown in capitals, whatever case an old entry was saved in.
+const capApc = (c) => (/^APC(\s|$)/i.test(c) ? c.toUpperCase() : c);
+
 // Rows are pre-added totals: { QualityName, ColourNo, Inward, Outward }.
 function normaliseSummary(rows) {
   return (rows || []).map((r) => ({
     QualityName: String(r.QualityName).trim(),
-    ColourNo: String(r.ColourNo).trim(),
+    ColourNo: capApc(String(r.ColourNo).trim()),
     Inward: Number(r.Inward) || 0,
     Outward: Number(r.Outward) || 0,
   }));
@@ -29,7 +32,7 @@ function summariseRaw(data) {
     for (const r of list || []) {
       if (!r.QualityName) continue;
       const q = String(r.QualityName).trim();
-      const c = String(r.ColourNo).trim();
+      const c = capApc(String(r.ColourNo).trim());
       const key = `${q}${c}`;
       const t = totals.get(key) || { QualityName: q, ColourNo: c, Inward: 0, Outward: 0 };
       t[field] += parseFloat(r.Meter) || 0;
@@ -47,7 +50,7 @@ function dailyRaw(data) {
       if (!r.QualityName) continue;
       const day = String(r.Date).slice(0, 10);
       const q = String(r.QualityName).trim();
-      const c = String(r.ColourNo).trim();
+      const c = capApc(String(r.ColourNo).trim());
       const key = `${day}|${q}|${c}`;
       const t = totals.get(key) || { Date: day, QualityName: q, ColourNo: c, Inward: 0, Outward: 0 };
       t[field] += parseFloat(r.Meter) || 0;

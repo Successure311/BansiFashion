@@ -54,8 +54,8 @@ export default function EntryForm({ mode, qualities, addQuality, updateQuality, 
     const seen = new Map();
     for (const r of rows) {
       if (r.QualityName === qualityName && isApcColour(r.ColourNo)) {
-        const t = stripApc(r.ColourNo);
-        if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
+        const t = stripApc(r.ColourNo).toUpperCase();
+        if (t && !seen.has(t)) seen.set(t, t);
       }
     }
     return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));

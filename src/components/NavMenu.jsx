@@ -7,7 +7,7 @@ const ITEMS = [
 ];
 
 // Hamburger button (three lines) that opens a dropdown of the app sections.
-export default function NavMenu({ active, onChange }) {
+export default function NavMenu({ active, onChange, onLogout }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -47,6 +47,14 @@ export default function NavMenu({ active, onChange }) {
                 </span>
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => { setOpen(false); onLogout?.(); }}
+              className="w-full mt-1 border-t border-gray-100 flex items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-brand-light"
+            >
+              <span className="text-xl w-6 text-center text-brand">⎋</span>
+              <span className="font-display font-bold text-base leading-tight">Logout</span>
+            </button>
           </nav>
         </>
       )}

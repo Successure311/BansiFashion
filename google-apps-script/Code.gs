@@ -200,6 +200,7 @@ function buildSummary_(byDay) {
       var q = String(values[i][1]).trim();
       if (!q) continue;
       var c = String(values[i][2]).trim();
+      if (/^APC(\s|$)/i.test(c)) c = c.toUpperCase();
       var day = '';
       if (byDay) {
         var d = values[i][0];
@@ -231,7 +232,7 @@ function json_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-var SCRIPT_VERSION = 'v5-typed-column-safe';
+var SCRIPT_VERSION = 'v6-apc-caps';
 
 function doGet(e) {
   try {
@@ -368,6 +369,29 @@ function renameLotNoToRemarks() {
   var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   var i = headers.indexOf('LotNo');
   if (i !== -1) sh.getRange(1, i + 1).setValue('Remarks');
+}
+
+// Run ONCE from the Apps Script editor: makes every existing "APC ..." colour in
+// Inward / Outward capital letters (e.g. "APC black" -> "APC BLACK").
+function uppercaseApc() {
+  ['Inward', 'Outward'].forEach(function (name) {
+    var sh = getSheet_(name);
+    var last = sh.getLastRow();
+    if (last < 2) return;
+    var range = sh.getRange(2, 3, last - 1, 1); // column C = ColourNo
+    var vals = range.getValues();
+    var changed = 0;
+    for (var i = 0; i < vals.length; i++) {
+      var v = vals[i][0];
+      if (typeof v === 'string' && /^APC(\s|$)/i.test(v.trim()) && v !== v.trim().toUpperCase()) {
+        var up = v.trim().toUpperCase();
+        try { sh.getRange(i + 2, 3).setValue(up); changed++; }
+        catch (e) { Logger.log(name + ' row ' + (i + 2) + ': ' + e); }
+      }
+    }
+    Logger.log(name + ': ' + changed + ' APC colours made capital.');
+  });
+  CacheService.getScriptCache().remove(SUMMARY_CACHE_KEY);
 }
 
 // Run ONCE from the Apps Script editor: converts every existing Inward / Outward

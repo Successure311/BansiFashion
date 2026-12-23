@@ -3,7 +3,7 @@
 // ColourNo column as "APC <remark>", so the sheet and Analysis logic is unchanged.
 export const APC = "APC";
 
-export const makeApcColour = (text) => `${APC} ${text.trim()}`;
+export const makeApcColour = (text) => `${APC} ${text.trim().toUpperCase()}`;
 
 export const isApcColour = (colour) => /^APC(\s|$)/i.test(String(colour || "").trim());
 

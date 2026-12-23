@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { colourNumbers, formatRanges, hasRanges, inRanges } from "../data/ranges";
 
 const inputCls =
@@ -35,6 +35,7 @@ export default function ColourInput({
 
   const error = apcMode ? null : colourError(quality, value);
   const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(-1); // highlighted suggestion (arrow keys)
   const groupRef = useRef(null);
   const wrapRef = useRef(null);
 
@@ -56,6 +57,34 @@ export default function ColourInput({
   const matches = apcSuggestions.filter(
     (s) => s.toLowerCase().includes(typed) && s.toLowerCase() !== typed
   );
+
+  useEffect(() => setHi(-1), [apcText, open]);
+  useEffect(() => {
+    if (hi >= 0) wrapRef.current?.querySelector(`[data-opt="${hi}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [hi]);
+
+  function pick(m) {
+    onApcText(m);
+    setOpen(false);
+    setHi(-1);
+  }
+  function onApcKey(e) {
+    const list = open ? matches : [];
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!matches.length) return;
+      e.preventDefault();
+      if (!open) { setOpen(true); return; }
+      const n = matches.length;
+      setHi((h) => (e.key === "ArrowDown" ? (h + 1) % n : (h - 1 + n) % n));
+    } else if (e.key === "Enter" && hi >= 0 && list[hi]) {
+      // Enter on a highlighted suggestion picks it (and does not submit / jump on).
+      e.preventDefault();
+      pick(list[hi]);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+    }
+  }
 
   return (
     <div ref={wrapRef}>
@@ -96,28 +125,29 @@ export default function ColourInput({
             data-field="colour"
             autoComplete="off"
             value={apcText}
+            onKeyDown={onApcKey}
             onChange={(e) => {
-              onApcText(e.target.value);
+              onApcText(e.target.value.toUpperCase());
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             placeholder={apcSuggestions.length ? "Search saved APC or write new" : "Write APC remark"}
-            className={inputCls}
+            className={`${inputCls} uppercase`}
           />
           {open && matches.length > 0 && (
             <ul className="absolute z-20 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg">
-              {matches.map((m) => (
+              {matches.map((m, i) => (
                 <li
                   key={m}
+                  data-opt={i}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    onApcText(m);
-                    setOpen(false);
+                    pick(m);
                     document.activeElement?.blur();
                   }}
-                  className="px-3.5 py-2.5 text-base cursor-pointer text-gray-800 active:bg-brand-light hover:bg-brand-light"
+                  className={`px-3.5 py-2.5 text-base cursor-pointer text-gray-800 active:bg-brand-light hover:bg-brand-light ${i === hi ? "bg-brand-light" : ""}`}
                 >
                   {m}
                 </li>
