@@ -30,7 +30,7 @@ export default function Login({ onLogin }) {
         </h1>
       </div>
 
-      <form onSubmit={submit} className="surface-card rounded-3xl p-6 w-full max-w-sm space-y-4">
+      <form onSubmit={submit} className="surface-card rounded-3xl px-6 py-12 w-full max-w-[19rem] space-y-7">
         <h2 className="form-title text-center">Admin Login</h2>
 
         <div>
